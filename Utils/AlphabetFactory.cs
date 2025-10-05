@@ -1,4 +1,4 @@
-﻿namespace SzyfrAfiniczny.Interfaces
+﻿namespace SzyfrAfiniczny.Utils
 {
     public static class AlphabetFactory
     {
