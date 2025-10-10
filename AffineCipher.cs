@@ -72,7 +72,6 @@ namespace SzyfrAfiniczny
             return result.ToString();
         }
 
-        // Try all possible keys
         public IEnumerable<string> BruteForceDecode(string ciphertext)
         {
             List<string> results = new();

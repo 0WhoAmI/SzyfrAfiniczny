@@ -1,40 +1,94 @@
-﻿namespace SzyfrAfiniczny
+﻿using System.Diagnostics;
+using System.Text;
+using SzyfrAfiniczny.Handlers;
+using SzyfrAfiniczny.Interfaces;
+using SzyfrAfiniczny.Utils;
+
+namespace SzyfrAfiniczny
 {
     internal class Program
     {
-        static void Main(string[] args)
+        static void Main()
+        {
+            ExceptionHandler.Register();
+
+            RunApp();
+        }
+
+        static void RunApp()
         {
             Console.OutputEncoding = System.Text.Encoding.UTF8; // aby poprawnie wyświetlać polskie litery
 
-            // 🔹 Przykład z polskim alfabetem
-            var polishCipher = new AffineCipher(AlphabetLanguage.Polish);
-            const int a1 = 5, b1 = 8;
-            const string polishText = "POLSKA";
+            MyTests();
 
-            Console.WriteLine("=== POLISH ALPHABET ===");
-            Console.WriteLine($"Plaintext:  {polishText}");
-            string encodedPolish = polishCipher.Encode(polishText, a1, b1);
-            Console.WriteLine($"Encoded:    {encodedPolish}");
-            string decodedPolish = polishCipher.Decode(encodedPolish, a1, b1);
-            Console.WriteLine($"Decoded:    {decodedPolish}");
-
-            // 🔹 Przykład z angielskim alfabetem
-            var englishCipher = new AffineCipher(AlphabetLanguage.English);
-            const int a2 = 7, b2 = 3;
-            const string englishText = "HELLOWORLD";
-
-            Console.WriteLine("\n=== ENGLISH ALPHABET ===");
-            Console.WriteLine($"Plaintext:  {englishText}");
-            string encodedEnglish = englishCipher.Encode(englishText, a2, b2);
-            Console.WriteLine($"Encoded:    {encodedEnglish}");
-            string decodedEnglish = englishCipher.Decode(encodedEnglish, a2, b2);
-            Console.WriteLine($"Decoded:    {decodedEnglish}");
-
-            // 🔹 Brute-force demo (skrócony)
-            Console.WriteLine("\n--- Brute force decoding (first 5 results) ---");
-            var examples = englishCipher.BruteForceDecode(encodedEnglish).Take(5);
-            foreach (var result in examples)
-                Console.WriteLine(result);
+            // Brute-force
+            BruteForceDecodeFriendMessage();
         }
+
+        static void MyTests()
+        {
+            ICipher cipher = new AffineCipher(AlphabetLanguage.Polish);
+            const int a = 5;
+            const int b = 8;
+
+            string plainText = File.ReadAllText(AppPaths.MyDecoded, Encoding.UTF8);
+
+            // Zaszyfruj
+            string encoded = cipher.Encode(plainText, a, b);
+            File.WriteAllText(AppPaths.MyEncoded, encoded, Encoding.UTF8);
+
+            // Odszyfruj
+            string decoded = cipher.Decode(encoded, a, b);
+
+            if (decoded.Equals(plainText, StringComparison.InvariantCultureIgnoreCase))
+            {
+                Console.WriteLine("Operacja zakończona pomyślnie!");
+            }
+            else
+            {
+                Console.WriteLine("Nie udało się!");
+                Console.WriteLine($"plainText - {plainText}\n");
+                Console.WriteLine($"decoded - {decoded}");
+            }
+        }
+
+        static void BruteForceDecodeFriendMessage()
+        {
+            Console.WriteLine("\n--- Brute force friend-message-to-decode ---");
+
+            AffineCipher affineCipher = new AffineCipher(AlphabetLanguage.Polish);
+            string cipherText = File.ReadAllText(AppPaths.FriendMessageToDecode, Encoding.UTF8);
+            const string searchTerm = "Walenie";
+
+            var sw = Stopwatch.StartNew();
+            foreach (var decodedText in affineCipher.BruteForceDecode(cipherText))
+            {
+                if (decodedText.Contains(searchTerm, StringComparison.InvariantCultureIgnoreCase))
+                {
+                    Console.WriteLine($"{decodedText}\n");
+                    sw.Stop();
+                    break;
+                }
+            }
+            Console.WriteLine($"Czas wykonania: {sw.Elapsed}. Dla {cipherText.Length} znaków.");
+
+            string shortCipherText = cipherText.Substring(0, 10);
+            foreach (var decodedText in affineCipher.BruteForceDecode(shortCipherText))
+            {
+                if (decodedText.Contains(searchTerm, StringComparison.InvariantCultureIgnoreCase))
+                {
+                    Console.WriteLine($"{decodedText}\n");
+                    sw.Stop();
+                    break;
+                }
+            }
+            Console.WriteLine($"Czas wykonania: {sw.Elapsed}. Dla {shortCipherText.Length} znaków.");
+        }
+
+        /*
+         * Wnioski:
+         *  - Długość tekstu przy BruteForce nie ma znaczenia
+         *
+         */
     }
 }
