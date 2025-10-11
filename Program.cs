@@ -3,11 +3,15 @@ using System.Text;
 using SzyfrAfiniczny.Handlers;
 using SzyfrAfiniczny.Interfaces;
 using SzyfrAfiniczny.Utils;
+using static SzyfrAfiniczny.AffineCipher;
 
 namespace SzyfrAfiniczny
 {
     internal class Program
     {
+        private const string SearchTerm = "Walenie";
+        private static List<string> MeasuringTimeResults = new List<string>();
+
         static void Main()
         {
             ExceptionHandler.Register();
@@ -23,6 +27,12 @@ namespace SzyfrAfiniczny
 
             // Brute-force
             BruteForceDecodeFriendMessage();
+
+            // Frequency
+            BruteForceByFrequencyDecodeFriendMessage();
+
+            foreach(string s in MeasuringTimeResults)
+                Console.WriteLine(s);
         }
 
         static void MyTests()
@@ -55,40 +65,44 @@ namespace SzyfrAfiniczny
         static void BruteForceDecodeFriendMessage()
         {
             Console.WriteLine("\n--- Brute force friend-message-to-decode ---");
+            MeasuringTimeResults.Add("\n--- Brute force ---");
 
             AffineCipher affineCipher = new AffineCipher(AlphabetLanguage.Polish);
             string cipherText = File.ReadAllText(AppPaths.FriendMessageToDecode, Encoding.UTF8);
-            const string searchTerm = "Walenie";
+            PrintAndMeasuringTime(affineCipher, affineCipher.BruteForceDecode(cipherText), cipherText);
 
-            var sw = Stopwatch.StartNew();
-            foreach (var decodedText in affineCipher.BruteForceDecode(cipherText))
-            {
-                if (decodedText.Contains(searchTerm, StringComparison.InvariantCultureIgnoreCase))
-                {
-                    Console.WriteLine($"{decodedText}\n");
-                    sw.Stop();
-                    break;
-                }
-            }
-            Console.WriteLine($"Czas wykonania: {sw.Elapsed}. Dla {cipherText.Length} znaków.");
 
             string shortCipherText = cipherText.Substring(0, 10);
-            foreach (var decodedText in affineCipher.BruteForceDecode(shortCipherText))
+            PrintAndMeasuringTime(affineCipher, affineCipher.BruteForceDecode(shortCipherText), shortCipherText);
+        }
+
+        static void BruteForceByFrequencyDecodeFriendMessage()
+        {
+            Console.WriteLine("\n--- Brute force by frequency friend-message-to-decode ---");
+            MeasuringTimeResults.Add("\n--- Brute force by frequency ---");
+
+            AffineCipher affineCipher = new AffineCipher(AlphabetLanguage.Polish);
+            string cipherText = File.ReadAllText(AppPaths.FriendMessageToDecode, Encoding.UTF8);
+            PrintAndMeasuringTime(affineCipher, affineCipher.BruteForceDecode(cipherText), cipherText);
+
+            string shortCipherText = cipherText.Substring(0, 10);
+            PrintAndMeasuringTime(affineCipher, affineCipher.BruteForceDecode(shortCipherText), shortCipherText);
+        }
+
+        private static void PrintAndMeasuringTime(AffineCipher affineCipher, IEnumerable<BruteForceResult> bruteForceResults, string cipherText)
+        {
+            var sw = Stopwatch.StartNew();
+            foreach (var result in bruteForceResults)
             {
-                if (decodedText.Contains(searchTerm, StringComparison.InvariantCultureIgnoreCase))
+                Console.WriteLine($"a={result.A}, b={result.B}: Not found searching term.");
+                if (result.PlainText.Contains(SearchTerm, StringComparison.InvariantCultureIgnoreCase))
                 {
-                    Console.WriteLine($"{decodedText}\n");
+                    Console.WriteLine($"a={result.A}, b={result.B}: {result.PlainText}\n");
                     sw.Stop();
                     break;
                 }
             }
-            Console.WriteLine($"Czas wykonania: {sw.Elapsed}. Dla {shortCipherText.Length} znaków.");
+            MeasuringTimeResults.Add($"Czas wykonania: {sw.Elapsed}. Dla {cipherText.Length} znaków.");
         }
-
-        /*
-         * Wnioski:
-         *  - Długość tekstu przy BruteForce nie ma znaczenia
-         *
-         */
     }
 }
