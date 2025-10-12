@@ -91,16 +91,19 @@ namespace SzyfrAfiniczny
 
         private static void PrintAndMeasuringTime(AffineCipher affineCipher, IEnumerable<BruteForceResult> bruteForceResults, string cipherText)
         {
+            int i = 1;
             var sw = Stopwatch.StartNew();
             foreach (var result in bruteForceResults)
             {
-                Console.WriteLine($"a={result.A}, b={result.B}: Not found searching term.");
                 if (result.PlainText.Contains(SearchTerm, StringComparison.InvariantCultureIgnoreCase))
                 {
-                    Console.WriteLine($"a={result.A}, b={result.B}: {result.PlainText}\n");
+                    Console.WriteLine($"{i}. a={result.A}, b={result.B}: {result.PlainText}\n");
                     sw.Stop();
                     break;
                 }
+                Console.WriteLine($"{i}. a={result.A}, b={result.B}: Not found searching term.");
+
+                i++;
             }
             MeasuringTimeResults.Add($"Czas wykonania: {sw.Elapsed}. Dla {cipherText.Length} znaków.");
         }
