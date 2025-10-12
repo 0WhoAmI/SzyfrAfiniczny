@@ -31,7 +31,7 @@ namespace SzyfrAfiniczny
             // Frequency
             BruteForceByFrequencyDecodeFriendMessage();
 
-            foreach(string s in MeasuringTimeResults)
+            foreach (string s in MeasuringTimeResults)
                 Console.WriteLine(s);
         }
 

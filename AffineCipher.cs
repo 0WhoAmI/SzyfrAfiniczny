@@ -86,11 +86,12 @@ namespace SzyfrAfiniczny
             }
         }
 
-        public IEnumerable<BruteForceResult> BruteForceDecodeByFrequency(string ciphertext, int topLetters = 7)
+        public IEnumerable<BruteForceResult> BruteForceDecodeByFrequency(string ciphertext, int? topLetters = null)
         {
             if (string.IsNullOrWhiteSpace(ciphertext))
                 yield break;
 
+            topLetters ??= _m;
             ciphertext = ciphertext.ToUpperInvariant();
 
             // Tworzymy mapę znak → indeks dla szybszego dostępu
@@ -112,7 +113,7 @@ namespace SzyfrAfiniczny
                 .OrderByDescending(kv => kv.Value)
                 .ThenBy(kv => kv.Key)
                 .Select(kv => kv.Key)
-                .Take(topLetters)
+                .Take(topLetters.Value)
                 .ToList();
 
             // Wybór modelu języka na podstawie alfabetu
@@ -120,12 +121,11 @@ namespace SzyfrAfiniczny
                 ? LanguageModel.PolishLetterFrequencies
                 : LanguageModel.EnglishLetterFrequencies;
 
-
             var plainLettersByFreq = model
                 .OrderByDescending(kv => kv.Value)
                 .Select(kv => kv.Key)
                 .Where(charToIndex.ContainsKey)
-                .Take(topLetters)
+                .Take(topLetters.Value)
                 .ToList();
 
             if (plainLettersByFreq.Count == 0)

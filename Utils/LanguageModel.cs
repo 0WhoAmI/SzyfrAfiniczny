@@ -2,7 +2,6 @@
 {
     public static class LanguageModel
     {
-        // Przybliżone rozkłady liter dla języka polskiego (w formie wielkich liter).
         public static readonly Dictionary<char, double> PolishLetterFrequencies = new()
         {
             ['A'] = 0.09, // ~9.0%
