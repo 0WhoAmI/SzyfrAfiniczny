@@ -83,10 +83,10 @@ namespace SzyfrAfiniczny
 
             AffineCipher affineCipher = new AffineCipher(AlphabetLanguage.Polish);
             string cipherText = File.ReadAllText(AppPaths.FriendMessageToDecode, Encoding.UTF8);
-            PrintAndMeasuringTime(affineCipher, affineCipher.BruteForceDecode(cipherText), cipherText);
+            PrintAndMeasuringTime(affineCipher, affineCipher.BruteForceDecodeByFrequency(cipherText), cipherText);
 
             string shortCipherText = cipherText.Substring(0, 10);
-            PrintAndMeasuringTime(affineCipher, affineCipher.BruteForceDecode(shortCipherText), shortCipherText);
+            PrintAndMeasuringTime(affineCipher, affineCipher.BruteForceDecodeByFrequency(shortCipherText), shortCipherText);
         }
 
         private static void PrintAndMeasuringTime(AffineCipher affineCipher, IEnumerable<BruteForceResult> bruteForceResults, string cipherText)

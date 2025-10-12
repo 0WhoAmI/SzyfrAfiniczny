@@ -12,11 +12,13 @@ namespace SzyfrAfiniczny
 
     public class AffineCipher : ICipher
     {
+        private readonly AlphabetLanguage _language;
         private readonly string _alphabet;
         private readonly int _m; // alphabet length
 
         public AffineCipher(AlphabetLanguage language = AlphabetLanguage.Polish)
         {
+            _language = language;
             _alphabet = AlphabetFactory.GetAlphabet(language);
             _m = _alphabet.Length;
         }
@@ -84,81 +86,73 @@ namespace SzyfrAfiniczny
             }
         }
 
-        public IEnumerable<BruteForceResult> BruteForceDecodeByFrequency(
-            string ciphertext,
-            IReadOnlyDictionary<char, double>? plaintextModel = null,
-            bool includeRemainingBs = true)
+        public IEnumerable<BruteForceResult> BruteForceDecodeByFrequency(string ciphertext, int topLetters = 7)
         {
-            if (ciphertext is null) throw new ArgumentNullException(nameof(ciphertext));
+            if (string.IsNullOrWhiteSpace(ciphertext))
+                yield break;
 
-            string alphabet = _alphabet;
-            int m = _m;
+            ciphertext = ciphertext.ToUpperInvariant();
 
-            var model = (plaintextModel ?? LanguageModel.PolishLetterFrequencies);
-            string normalizedCipher = ciphertext.ToUpperInvariant();
+            // Tworzymy mapę znak → indeks dla szybszego dostępu
+            var charToIndex = new Dictionary<char, int>(_alphabet.Length);
+            for (int i = 0; i < _alphabet.Length; i++)
+                charToIndex[_alphabet[i]] = i;
 
-            // 1) Zliczamy wystąpienia
-            var freq = new Dictionary<char, int>();
-            foreach (char ch in normalizedCipher)
-            {
-                if (!alphabet.Contains(ch)) continue;
-                freq[ch] = freq.TryGetValue(ch, out var c) ? c + 1 : 1;
-            }
+            // Zliczamy tylko znaki z alfabetu
+            var counts = ciphertext
+                .Where(charToIndex.ContainsKey)
+                .GroupBy(c => c)
+                .ToDictionary(g => g.Key, g => g.Count());
 
-            // 2) Order cipher letters by descending frequency; if equal or absent, fall back to alphabet order
-            var cipherByFreq = alphabet
-                .ToCharArray()
-                .OrderByDescending(c => freq.ContainsKey(c) ? freq[c] : 0)
-                .ThenBy(c => alphabet.IndexOf(c)) // stable deterministic order when freq equal
+            if (counts.Count == 0)
+                yield break;
+
+            // Najczęstsze litery w szyfrogramie
+            var cipherLettersByFreq = counts
+                .OrderByDescending(kv => kv.Value)
+                .ThenBy(kv => kv.Key)
+                .Select(kv => kv.Key)
+                .Take(topLetters)
                 .ToList();
 
-            // 3) Order plaintext letters by model frequency descending; fill missing letters with alphabet order
-            var plainByFreq = model
+            // Wybór modelu języka na podstawie alfabetu
+            var model = _language == AlphabetLanguage.Polish
+                ? LanguageModel.PolishLetterFrequencies
+                : LanguageModel.EnglishLetterFrequencies;
+
+
+            var plainLettersByFreq = model
                 .OrderByDescending(kv => kv.Value)
                 .Select(kv => kv.Key)
-                .Where(c => alphabet.Contains(c))
+                .Where(charToIndex.ContainsKey)
+                .Take(topLetters)
                 .ToList();
 
-            // Ensure plainByFreq contains all alphabet letters (append missing)
-            foreach (char c in alphabet)
-                if (!plainByFreq.Contains(c))
-                    plainByFreq.Add(c);
+            if (plainLettersByFreq.Count == 0)
+                yield break;
 
-            // 4) For each valid 'a', try b's in mapped order: cipherByFreq[i] assumed -> plainByFreq[i]
-            for (int a = 1; a < m; a++)
+            static int Mod(int x, int m) => (x % m + m) % m;
+
+            var seen = new HashSet<(int a, int b)>();
+
+            // Testujemy wszystkie a, ale priorytetujemy b wg dopasowania częstotliwości
+            foreach (int a in Enumerable.Range(1, _m - 1))
             {
-                if (MathHelpers.Gcd(a, m) != 1) continue;
+                if (!IsValidKey(a, _m)) continue;
 
-                var triedB = new HashSet<int>();
-
-                // Heuristic order: map top cipher letter -> top plain letter, etc.
-                for (int i = 0; i < m; i++)
+                foreach (var cipherChar in cipherLettersByFreq)
                 {
-                    char cCipher = cipherByFreq[i];
-                    char cPlain = plainByFreq[i];
+                    int cIndex = charToIndex[cipherChar];
 
-                    int idxCipher = alphabet.IndexOf(cCipher);
-                    int idxPlain = alphabet.IndexOf(cPlain);
-
-                    // b = cipherIndex - a * plainIndex (mod m)
-                    int b = (idxCipher - (a * idxPlain) % m + m) % m;
-
-                    if (triedB.Contains(b)) continue;
-                    triedB.Add(b);
-
-                    string decoded = Decode(normalizedCipher, a, b);
-                    yield return new BruteForceResult(a, b, decoded);
-                }
-
-                // Optionally try all remaining b values (to keep completeness)
-                if (includeRemainingBs)
-                {
-                    for (int b = 0; b < m; b++)
+                    foreach (var plainChar in plainLettersByFreq)
                     {
-                        if (triedB.Contains(b)) continue;
-                        triedB.Add(b);
+                        int pIndex = charToIndex[plainChar];
+                        int b = Mod(cIndex - a * pIndex, _m);
 
-                        string decoded = Decode(normalizedCipher, a, b);
+                        if (!seen.Add((a, b)))
+                            continue;
+
+                        string decoded = Decode(ciphertext, a, b);
                         yield return new BruteForceResult(a, b, decoded);
                     }
                 }
