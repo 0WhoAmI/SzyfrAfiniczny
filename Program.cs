@@ -38,8 +38,8 @@ namespace SzyfrAfiniczny
         static void MyTests()
         {
             ICipher cipher = new AffineCipher(AlphabetLanguage.Polish);
-            const int a = 5;
-            const int b = 8;
+            const int a = 7;
+            const int b = 15;
 
             string plainText = File.ReadAllText(AppPaths.MyDecoded, Encoding.UTF8);
 
